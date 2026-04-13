@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tile Rush: Shop Update</title>
+    <title>Tile Rush: Global Edition</title>
     <style>
         :root {
             --bg: #0f172a; --tile: #1e293b; --target: #fbbf24; 
@@ -25,9 +25,16 @@
         #game-area { height: calc(100vh - 50px); width: 100vw; display: flex; padding: 10px; box-sizing: border-box; }
         #grid { display: grid; gap: 5px; width: 100%; height: 100%; }
         
-        .tile { background: var(--tile); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        .tile { background: var(--tile); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; transition: background 0.1s; }
         .tile.target { background: var(--target); }
-        .tile.hit { background: var(--hit); }
+        .tile.hit { background: var(--hit) !important; }
+        .tile.bad-click { background: var(--miss) !important; animation: shake 0.2s; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
 
         button { 
             padding: 12px 24px; margin: 8px; border: none; border-radius: 25px; 
@@ -36,12 +43,14 @@
         }
         .tester-active { background: #9333ea !important; color: white !important; }
         
-        input, select { padding: 10px; border-radius: 8px; width: 80%; margin: 10px; border: none; font-size: 1rem; }
-        
-        /* Shop Specific */
-        .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-height: 60vh; overflow-y: auto; padding: 10px; }
+        /* Level Select Styles */
+        .lvl-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-height: 50vh; overflow-y: auto; padding: 10px; }
+        .lvl-btn { min-width: unset; width: 100%; padding: 15px 0; background: #334155; color: white; border-radius: 8px; opacity: 0.4; pointer-events: none; }
+        .lvl-btn.unlocked { opacity: 1; pointer-events: auto; background: #475569; }
+        .lvl-btn.current { background: var(--target); color: #000; border: 2px solid white; }
+
+        .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-height: 50vh; overflow-y: auto; padding: 10px; }
         .item { padding: 15px; border: 1px solid #334155; border-radius: 10px; background: rgba(255,255,255,0.05); }
-        .color-preview { width: 100%; height: 20px; display: flex; border-radius: 4px; margin-bottom: 8px; overflow: hidden; }
         .bottom-nav { position: absolute; bottom: 20px; width: 100%; display: flex; flex-direction: column; align-items: center; }
     </style>
 </head>
@@ -50,18 +59,23 @@
     <div id="menu" class="screen">
         <h1 style="color:var(--target); font-size: 2.5rem; margin-bottom: 10px;">TILE RUSH</h1>
         <p>Coins: 💰<span id="m-coins">0</span></p>
-        <button onclick="startNormalGame()">CAMPAIGN (LVL <span id="m-lvl">1</span>)</button>
-        <button id="lvl-select-btn" class="hidden" onclick="showScreen('level-picker')">SELECT LEVEL</button>
+        <button onclick="startNormalGame()">PLAY CAMPAIGN</button>
+        <button onclick="showScreen('level-picker')">SELECT LEVEL</button>
         <button onclick="showScreen('editor-setup')">EDITOR</button>
         <button onclick="showScreen('shop')">SHOP</button>
         <button id="tester-toggle" onclick="toggleTesterMode()" style="background:#475569; color:white;">TESTER MODE: OFF</button>
     </div>
 
+    <div id="level-picker" class="screen hidden">
+        <h2>SELECT LEVEL</h2>
+        <div class="lvl-grid" id="lvl-btn-container"></div>
+        <button onclick="showScreen('menu')" style="background:#64748b; margin-top:20px;">BACK</button>
+    </div>
+
     <div id="shop" class="screen hidden">
         <h2 style="margin-top:0">COLOR PACKS</h2>
-        <p>Your Balance: 💰<span id="s-coins">0</span></p>
+        <p>Balance: 💰<span id="s-coins">0</span></p>
         <div class="shop-grid" id="color-packs"></div>
-        
         <div class="bottom-nav">
             <button onclick="showScreen('coin-shop')" style="background:#22c55e">BUY COINS?</button>
             <button onclick="showScreen('menu')" style="background:#64748b">BACK</button>
@@ -81,19 +95,16 @@
     <div id="editor-setup" class="screen hidden">
         <h2>EDITOR CONFIG</h2>
         <div style="width: 100%; max-width: 300px;">
-            <p>Levels (1-100) <input type="number" id="ed-lvls" value="10" min="1" max="100"></p>
-            <p>Time (1-50s) <input type="number" id="ed-time" value="20" min="1" max="50"></p>
-            <p>Reset timer? <select id="ed-reset"><option value="yes">Yes</option><option value="no">No</option></select></p>
-            <div style="display: flex; gap: 5px;"><input type="number" id="ed-w" value="4" max="10" placeholder="W"><input type="number" id="ed-h" value="3" max="10" placeholder="H"></div>
+            <p>Levels (1-100) <input type="number" id="ed-lvls" value="10" min="1" max="100" style="padding:10px; width:80%"></p>
+            <p>Time (1-50s) <input type="number" id="ed-time" value="20" min="1" max="50" style="padding:10px; width:80%"></p>
+            <p>Reset timer? <select id="ed-reset" style="padding:10px; width:80%"><option value="yes">Yes</option><option value="no">No</option></select></p>
+            <div style="display: flex; gap: 5px; justify-content:center">
+                <input type="number" id="ed-w" value="4" max="10" placeholder="W" style="padding:10px; width:35%">
+                <input type="number" id="ed-h" value="3" max="10" placeholder="H" style="padding:10px; width:35%">
+            </div>
         </div>
         <button onclick="startEditorGame()">START CUSTOM RUN</button>
         <button onclick="showScreen('menu')" style="background:#64748b">BACK</button>
-    </div>
-
-    <div id="level-picker" class="screen hidden">
-        <h2>SELECT LEVEL</h2>
-        <div id="lvl-grid" style="display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; width: 100%;"></div>
-        <button onclick="showScreen('menu')" style="margin-top:20px; background:#64748b">BACK</button>
     </div>
 
     <div id="game-view" class="screen hidden" style="padding:0">
@@ -112,26 +123,42 @@
             { name: "Forest", price: 200, colors: ['#064e3b', '#a3e635', '#10b981', '#78350f'] },
             { name: "Ocean", price: 300, colors: ['#0c4a6e', '#7dd3fc', '#38bdf8', '#fb7185'] },
             { name: "Candy", price: 400, colors: ['#4c1d95', '#f472b6', '#fb7185', '#6366f1'] },
-            { name: "Mars", price: 500, colors: ['#450a0a', '#f87171', '#fb923c', '#7f1d1d'] },
-            { name: "Void", price: 600, colors: ['#000000', '#ffffff', '#4ade80', '#f87171'] },
-            { name: "Gold", price: 700, colors: ['#422006', '#facc15', '#fbbf24', '#a16207'] },
-            { name: "Retro", price: 800, colors: ['#222', '#0f0', '#0a0', '#f00'] },
             { name: "Emoji Master", price: 1000, colors: ['#1e293b', '#fbbf24', '#22c55e', '#ef4444'], isEmoji: true }
         ];
 
         let state = {
-            coins: 0, level: 1, currentTheme: themes[0], unlocked: [0],
-            isEditor: false, isTester: false, editorConfig: {}, 
-            timeLeft: 20, loop: null, active: false
+            coins: 0, 
+            maxLevelBeaten: 0, 
+            currentSessionLevel: 1,
+            currentTheme: themes[0], 
+            unlockedThemes: [0],
+            isEditor: false, 
+            isTester: false, 
+            editorConfig: {}, 
+            timeLeft: 20, 
+            loop: null, 
+            active: false
         };
 
-        const lvlGrid = document.getElementById('lvl-grid');
-        for(let i=1; i<=100; i++) {
-            const b = document.createElement('button');
-            b.style.minWidth = "unset"; b.style.padding = "10px 0";
-            b.style.background = "#334155"; b.style.color = "#fff"; b.innerText = i;
-            b.onclick = () => { state.level = i; startNormalGame(); };
-            lvlGrid.appendChild(b);
+        function initLevelPicker() {
+            const container = document.getElementById('lvl-btn-container');
+            container.innerHTML = '';
+            for(let i = 1; i <= 100; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'lvl-btn';
+                btn.innerText = i;
+                
+                // Logic: Level i is unlocked if you beat i-1. Level 1 is always unlocked.
+                if (i <= state.maxLevelBeaten + 1 || state.isTester) {
+                    btn.classList.add('unlocked');
+                    btn.onclick = () => {
+                        state.currentSessionLevel = i;
+                        startNormalGame();
+                    };
+                }
+                if (i === state.maxLevelBeaten + 1) btn.classList.add('current');
+                container.appendChild(btn);
+            }
         }
 
         function toggleTesterMode() {
@@ -139,21 +166,22 @@
             const btn = document.getElementById('tester-toggle');
             btn.innerText = state.isTester ? "TESTER MODE: ON" : "TESTER MODE: OFF";
             btn.classList.toggle('tester-active', state.isTester);
-            document.getElementById('lvl-select-btn').classList.toggle('hidden', !state.isTester);
+            state.coins = state.isTester ? Infinity : 0;
+            initLevelPicker();
+            updateUI();
         }
 
         function showScreen(id) {
             document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
             document.getElementById(id).classList.remove('hidden');
-            document.getElementById('m-coins').innerText = state.coins;
-            document.getElementById('s-coins').innerText = state.coins;
-            document.getElementById('m-lvl').innerText = state.level;
+            if(id === 'level-picker') initLevelPicker();
             if(id === 'shop') renderThemeShop();
             if(id === 'coin-shop') renderCoinShop();
+            updateUI();
         }
 
         function buyCoins(amt) { 
-            state.coins += state.isTester ? 9999 : amt; 
+            if(!state.isTester) state.coins += amt; 
             showScreen('coin-shop'); 
         }
 
@@ -167,34 +195,29 @@
             const container = document.getElementById('color-packs');
             container.innerHTML = '';
             themes.forEach((t, i) => {
-                const isBought = state.unlocked.includes(i);
+                const isBought = state.unlockedThemes.includes(i);
                 let btnText = isBought ? (state.currentTheme === t ? "EQUIPPED" : "EQUIP") : (state.isTester ? "FREE" : `${t.price} 💰`);
-                
-                let previewHtml = `<div class="color-preview">
-                    <div style="flex:1; background:${t.colors[0]}"></div>
-                    <div style="flex:1; background:${t.colors[1]}"></div>
-                </div>`;
-
                 container.innerHTML += `<div class="item">
-                    ${previewHtml}
-                    <p style="margin:5px 0; font-size:0.8rem">${t.name}</p>
-                    <button onclick="handleShopClick(${i})" style="min-width:unset; width:100%; font-size:0.7rem; padding:8px 0">${btnText}</button>
+                    <p>${t.name}</p>
+                    <button onclick="handleShopClick(${i})" style="min-width:unset; width:100%">${btnText}</button>
                 </div>`;
             });
         }
 
         function handleShopClick(index) {
-            if (state.unlocked.includes(index) || state.isTester) {
+            if (state.unlockedThemes.includes(index) || state.isTester) {
                 state.currentTheme = themes[index];
-                if(state.isTester && !state.unlocked.includes(index)) state.unlocked.push(index);
+                if(state.isTester && !state.unlockedThemes.includes(index)) state.unlockedThemes.push(index);
                 document.documentElement.style.setProperty('--tile', state.currentTheme.colors[0]);
                 document.documentElement.style.setProperty('--target', state.currentTheme.colors[1]);
+                document.documentElement.style.setProperty('--hit', state.currentTheme.colors[2]);
+                document.documentElement.style.setProperty('--miss', state.currentTheme.colors[3]);
             } else if (state.coins >= themes[index].price) {
                 state.coins -= themes[index].price;
-                state.unlocked.push(index);
+                state.unlockedThemes.push(index);
             }
             renderThemeShop();
-            document.getElementById('s-coins').innerText = state.coins;
+            updateUI();
         }
 
         function startNormalGame() {
@@ -205,7 +228,7 @@
 
         function startEditorGame() {
             state.isEditor = true;
-            state.level = 1;
+            state.currentSessionLevel = 1;
             state.editorConfig = {
                 max: parseInt(document.getElementById('ed-lvls').value),
                 time: parseInt(document.getElementById('ed-time').value),
@@ -228,10 +251,10 @@
                 cols = state.editorConfig.w; rows = state.editorConfig.h;
                 state.targetsNeeded = Math.ceil((cols * rows) * 0.3);
             } else {
-                cols = 4 + Math.floor(state.level / 25);
-                rows = 3 + Math.floor(state.level / 15);
-                if (state.level === 100) { cols = 10; rows = 10; state.targetsNeeded = 100; }
-                else { state.targetsNeeded = 1 + Math.ceil(state.level * 0.4); }
+                cols = 4 + Math.floor(state.currentSessionLevel / 25);
+                rows = 3 + Math.floor(state.currentSessionLevel / 15);
+                state.targetsNeeded = (state.currentSessionLevel === 100) ? 100 : 1 + Math.ceil(state.currentSessionLevel * 0.4);
+                if(state.currentSessionLevel === 100) { cols = 10; rows = 10; }
             }
             renderGrid(cols, rows);
             if(state.loop) clearInterval(state.loop);
@@ -264,22 +287,34 @@
         }
 
         function handleTap(tile, isTarget) {
-            if(!state.active || tile.classList.contains('hit')) return;
+            if(!state.active || tile.classList.contains('hit') || tile.classList.contains('bad-click')) return;
             if(isTarget) {
                 tile.classList.add('hit');
                 if(state.currentTheme.isEmoji) tile.innerText = '✅';
-                state.targetsClicked++; state.coins++;
+                state.targetsClicked++; 
+                if(!state.isTester) state.coins++;
                 if(state.targetsClicked >= state.targetsNeeded) {
                     state.active = false;
                     setTimeout(() => {
-                        if(state.isEditor && state.level >= state.editorConfig.max) {
-                            alert("Editor Run Complete!"); showScreen('menu');
-                        } else if(!state.isEditor && state.level >= 100) {
-                            alert("Campaign Complete!"); showScreen('menu');
-                        } else { state.level++; setupLevel(); }
+                        if(!state.isEditor && state.currentSessionLevel > state.maxLevelBeaten) {
+                            state.maxLevelBeaten = state.currentSessionLevel;
+                        }
+                        
+                        if(state.isEditor && state.currentSessionLevel >= state.editorConfig.max) {
+                            alert("Run Complete!"); showScreen('menu');
+                        } else if(!state.isEditor && state.currentSessionLevel >= 100) {
+                            alert("Final Level Complete!"); showScreen('menu');
+                        } else { 
+                            state.currentSessionLevel++; 
+                            setupLevel(); 
+                        }
                     }, 200);
                 }
-            } else { state.timeLeft -= 2; }
+            } else { 
+                state.timeLeft -= 2; 
+                tile.classList.add('bad-click');
+                setTimeout(() => tile.classList.remove('bad-click'), 400);
+            }
             updateUI();
         }
 
@@ -288,17 +323,19 @@
             state.timeLeft -= 0.1;
             if(state.timeLeft <= 0) {
                 state.active = false;
-                alert("Game Over!");
-                if(!state.isEditor) state.level = Math.max(1, Math.floor(state.level/10)*10);
+                alert("Out of Time!");
+                if(!state.isEditor) state.currentSessionLevel = Math.max(1, Math.floor(state.currentSessionLevel/10)*10);
                 showScreen('menu');
             }
             updateUI();
         }
 
         function updateUI() {
-            document.getElementById('g-lvl').innerText = state.level;
+            document.getElementById('m-coins').innerText = state.isTester ? "∞" : state.coins;
+            document.getElementById('s-coins').innerText = state.isTester ? "∞" : state.coins;
+            document.getElementById('g-lvl').innerText = state.currentSessionLevel;
             document.getElementById('g-time').innerText = Math.max(0, state.timeLeft).toFixed(1);
-            document.getElementById('g-coins').innerText = state.coins;
+            document.getElementById('g-coins').innerText = state.isTester ? "∞" : state.coins;
         }
 
         showScreen('menu');
